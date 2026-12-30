@@ -11,7 +11,7 @@ flatpak install --user --reinstall ~/Downloads/QuickDelete.flatpak
 ```
 
 Daarna staat **QuickDelete** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
-GNOME-runtime op van Flathub. Bijwerken gaat met hetzelfde commando en het nieuwe bestand.
+GNOME-runtime op van Flathub. Updates komen daarna vanzelf binnen via `flatpak update` of Software.
 Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
 
 ## Werken
@@ -36,7 +36,8 @@ sudo dnf install python3-gobject gtk4
 /usr/bin/python3 -m unittest    # testen
 ```
 
-GitHub Actions test elke wijziging en bouwt de Flatpak. Een nieuwe release uitbrengen: zet in
+GitHub Actions test elke push naar `main` en zet hem daarna als update klaar op GitHub Pages
+(behalve als alleen de README of licentie wijzigt). Een nieuwe release uitbrengen: zet in
 `flatpak/nl.danielmosss.FotosUitzoeken.metainfo.xml` een hoger `<release>` bovenaan en push naar `main`.
 
 ## Licentie
