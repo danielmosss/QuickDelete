@@ -457,6 +457,7 @@ class App(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         window = Window(self)
+        window.maximize()
         window.present()
         window.choose_folder()
 
