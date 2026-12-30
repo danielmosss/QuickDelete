@@ -792,6 +792,7 @@ class Window(Gtk.ApplicationWindow):
         self.title_label.set_text(photo.name if photo else "QuickDelete")
         self.count_label.set_text(
             f"{self.selection.get_selected() + 1} van {len(self.store)} · {marked} verwijderd" if photo else "")
+        self.count_label.set_visible(photo is not None)  # een lege regel duwt de titel omhoog
         self.done_button.set_label(f"Uitgezocht ({marked})" if marked else "Uitgezocht")
         self.done_button.set_sensitive(marked > 0)
         self.mark_button.set_sensitive(photo is not None)
