@@ -1,0 +1,61 @@
+name: Test en release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:45
+      # De afbeeldingslader van GNOME draait in een eigen sandbox en die mag anders niet starten.
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v6
+      - run: dnf install -y python3-gobject gtk4 desktop-file-utils
+      - run: /usr/bin/python3 -m unittest -v
+      - run: desktop-file-validate flatpak/*.desktop
+
+  flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v6
+      - run: flatpak-builder --disable-rofiles-fuse --force-clean --repo=repo build flatpak/nl.danielmosss.FotosUitzoeken.yml
+      - run: >
+          flatpak build-bundle repo fotos-uitzoeken.flatpak nl.danielmosss.FotosUitzoeken
+          --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flatpak
+          path: fotos-uitzoeken.flatpak
+          if-no-files-found: error
+
+  # Nieuwe release zodra het bovenste versienummer in de metainfo nog niet is uitgebracht.
+  release:
+    needs: [test, flatpak]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          version=$(grep -oPm1 '<release version="\K[0-9.]+' flatpak/nl.danielmosss.FotosUitzoeken.metainfo.xml)
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is al uitgebracht."
+            exit 0
+          fi
+          gh run download "$GITHUB_RUN_ID" --name flatpak
+          gh release create "v$version" fotos-uitzoeken.flatpak --target "$GITHUB_SHA" --title "Fotozeef $version" --generate-notes
