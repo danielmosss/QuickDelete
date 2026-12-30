@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 import math
 import os
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import gi
 
@@ -81,6 +84,44 @@ def trash_photos(folder: Path, marked: set[str], trash) -> tuple[set[str], list[
         except (OSError, GLib.Error) as e:
             errors.append(f"{name}: {getattr(e, 'message', None) or e}")
     return done, errors
+
+
+def move_to_trash(path: Path) -> None:
+    try:
+        Gio.File.new_for_path(str(path)).trash()
+    except GLib.Error:
+        # De trash portal weigert o.a. op Btrfs: https://github.com/flatpak/xdg-desktop-portal/issues/2052
+        move_to_home_trash(path)
+
+
+def move_to_home_trash(path: Path) -> None:
+    """Zet een bestand zelf in de prullenbak, volgens de freedesktop.org Trash-specificatie."""
+    # In een Flatpak wijst XDG_DATA_HOME naar de map van de app zelf, niet naar die van de gebruiker.
+    data = os.environ.get("HOST_XDG_DATA_HOME") or (
+        Path.home() / ".local/share" if "FLATPAK_ID" in os.environ else GLib.get_user_data_dir())
+    files, infos = Path(data, "Trash/files"), Path(data, "Trash/info")
+    for folder in (files.parent, files, infos):
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    number = 1
+    while True:
+        name = path.name if number == 1 else f"{path.stem}.{number}{path.suffix}"
+        target, info = files / name, infos / f"{name}.trashinfo"
+        number += 1
+        if os.path.lexists(target):
+            continue
+        try:
+            with info.open("x") as f:  # "x" reserveert de naam
+                f.write(f"[Trash Info]\nPath={quote(str(path))}\nDeletionDate={datetime.now():%Y-%m-%dT%H:%M:%S}\n")
+            break
+        except FileExistsError:
+            continue
+    try:
+        shutil.move(path, target)
+    except OSError:
+        if path.exists():  # het origineel staat er nog, dus ruim de halve kopie op
+            target.unlink(missing_ok=True)
+            info.unlink()
+        raise
 
 
 def embedded_thumbnail(source: Path) -> tuple[bytes, int] | None:
@@ -886,7 +927,7 @@ class Window(Gtk.ApplicationWindow):
             return  # dialoog gesloten
         marked = {p.name for p in self.store if p.marked}
         try:
-            done, errors = trash_photos(self.folder, marked, lambda p: Gio.File.new_for_path(str(p)).trash())
+            done, errors = trash_photos(self.folder, marked, move_to_trash)
         except OSError as e:
             return self.show_error("Weggooien mislukt", str(e))
         here = self.selection.get_selected()
