@@ -23,6 +23,14 @@ CSS = """
 .big-tag { font-size: 1.2em; font-weight: bold; padding: 6px 14px; margin: 16px; }
 .marked { opacity: 0.4; }
 .stage { background: #111418; }
+.help { font-weight: bold; font-size: 1.1em; }
+.practice { background: radial-gradient(circle at center, #21424b, #111418 90%); }
+.lesson { padding: 22px 32px 26px; }
+.key { font-size: 1.15em; font-weight: bold; padding: 10px 22px; border-bottom: 4px solid alpha(black, 0.45);
+       animation: nudge 1.4s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(-4px); } }
+.dot { min-width: 9px; min-height: 9px; border-radius: 9px; background: alpha(currentColor, 0.25); transition: all 250ms; }
+.dot.on { background: #56b9c6; min-width: 24px; }
 .splash { background: radial-gradient(circle at center, #21424b, #111418 65%); }
 """
 
@@ -160,7 +168,51 @@ def settle(p: float) -> float:
     return 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2
 
 
-class Splash(Gtk.Widget):
+class Drawing(Gtk.Widget):
+    """Gedeeld tekenwerk voor de startanimatie en de uitleg."""
+
+    @staticmethod
+    def shape(snap, x, y, w, h, radius, color, shadow=False):
+        outline = Gsk.RoundedRect()
+        outline.init_from_rect(Graphene.Rect().init(x, y, w, h), radius)
+        if shadow:
+            snap.append_outset_shadow(outline, rgba("rgba(0,0,0,0.35)"), 0, 1.5, 0, 5)
+        snap.push_rounded_clip(outline)
+        snap.append_color(rgba(color), Graphene.Rect().init(x, y, w, h))
+        snap.pop()
+
+    @staticmethod
+    def move(snap, x, y, angle=0.0):
+        snap.translate(Graphene.Point().init(x, y))
+        snap.rotate(angle)
+
+    def draw_photo(self, snap, colors):
+        sky, sun, hill = colors
+        self.shape(snap, -24, -28, 48, 56, 5, "#f7f9fb", shadow=True)
+        inside = Gsk.RoundedRect()
+        inside.init_from_rect(Graphene.Rect().init(-19, -23, 38, 37), 2)
+        snap.push_rounded_clip(inside)
+        self.shape(snap, -19, -23, 38, 37, 0, sky)
+        self.shape(snap, 3, -18, 11, 11, 5.5, sun)
+        self.shape(snap, -30, -2, 40, 40, 20, hill)
+        self.shape(snap, -4, 4, 40, 40, 20, hill)
+        snap.pop()
+
+    def draw_bin(self, snap, closed, front):
+        if not front:
+            self.shape(snap, -17, 146, 34, 12, 3, "#7d1f28")
+            return
+        self.shape(snap, -17, 150, 34, 38, 6, "#d9434e")
+        for x in (-9, 0, 9):
+            self.shape(snap, x - 1.25, 158, 2.5, 22, 1.25, "#a82d35")
+        snap.save()
+        self.move(snap, -19, 149, -112 * (1 - settle(closed)))
+        self.shape(snap, 13, -9, 12, 7, 3, "#b8343e")
+        self.shape(snap, -2, -5, 42, 6, 3, "#ef5f69")
+        snap.restore()
+
+
+class Splash(Drawing):
     """Foto's vallen in de zeef en worden al schuddend gesorteerd: prullenbak of mapje.
 
     Getekend in de maten van het app-icoon (128 x 128).
@@ -199,21 +251,6 @@ class Splash(Gtk.Widget):
         self.queue_draw()
         return GLib.SOURCE_CONTINUE
 
-    @staticmethod
-    def shape(snap, x, y, w, h, radius, color, shadow=False):
-        outline = Gsk.RoundedRect()
-        outline.init_from_rect(Graphene.Rect().init(x, y, w, h), radius)
-        if shadow:
-            snap.append_outset_shadow(outline, rgba("rgba(0,0,0,0.35)"), 0, 1.5, 0, 5)
-        snap.push_rounded_clip(outline)
-        snap.append_color(rgba(color), Graphene.Rect().init(x, y, w, h))
-        snap.pop()
-
-    @staticmethod
-    def move(snap, x, y, angle=0.0):
-        snap.translate(Graphene.Point().init(x, y))
-        snap.rotate(angle)
-
     def do_snapshot(self, snap):
         t, width, height = self.time, self.get_width(), self.get_height()
         scale = min(width, height) / 250
@@ -240,18 +277,6 @@ class Splash(Gtk.Widget):
         snap.restore()
 
         self.draw_name(snap, t)
-
-    def draw_photo(self, snap, colors):
-        sky, sun, hill = colors
-        self.shape(snap, -24, -28, 48, 56, 5, "#f7f9fb", shadow=True)
-        inside = Gsk.RoundedRect()
-        inside.init_from_rect(Graphene.Rect().init(-19, -23, 38, 37), 2)
-        snap.push_rounded_clip(inside)
-        self.shape(snap, -19, -23, 38, 37, 0, sky)
-        self.shape(snap, 3, -18, 11, 11, 5.5, sun)
-        self.shape(snap, -30, -2, 40, 40, 20, hill)
-        self.shape(snap, -4, 4, 40, 40, 20, hill)
-        snap.pop()
 
     def draw_falling(self, snap, t, sink, start, x, y, angle, spin, colors):
         p = progress(t, start, 0.55)
@@ -291,35 +316,20 @@ class Splash(Gtk.Widget):
             snap.save()
             self.move(snap, x, 90 * (1 - settle(p)) + landings[keep])
             snap.push_opacity(ease_out(p))
-            draw(snap, t, front)
+            draw(snap, progress(t, 3.0, 0.3), front)
             snap.pop()
             snap.restore()
 
-    def draw_bin(self, snap, t, front):
-        if not front:
-            self.shape(snap, -17, 146, 34, 12, 3, "#7d1f28")
-            return
-        self.shape(snap, -17, 150, 34, 38, 6, "#d9434e")
-        for x in (-9, 0, 9):
-            self.shape(snap, x - 1.25, 158, 2.5, 22, 1.25, "#a82d35")
-        # Het deksel klapt dicht zodra alles gesorteerd is.
-        snap.save()
-        self.move(snap, -19, 149, -112 * (1 - settle(progress(t, 3.0, 0.3))))
-        self.shape(snap, 13, -9, 12, 7, 3, "#b8343e")
-        self.shape(snap, -2, -5, 42, 6, 3, "#ef5f69")
-        snap.restore()
-
-    def draw_folder(self, snap, t, front):
+    def draw_folder(self, snap, done, front):
         if not front:
             self.shape(snap, -26, 142, 24, 16, 4, "#d8922a")
             self.shape(snap, -26, 147, 52, 40, 5, "#d8922a")
             return
         self.shape(snap, -26, 155, 52, 33, 5, "#ffc04d")
-        p = progress(t, 3.0, 0.35)
-        if p:
+        if done:
             snap.save()
             self.move(snap, 17, 183)
-            snap.scale(settle(p), settle(p))
+            snap.scale(settle(done), settle(done))
             self.shape(snap, -9, -9, 18, 18, 9, "#2f9e63")
             self.move(snap, -1.5, 4.5, 45)  # vinkje: kort en lang streepje vanuit de punt
             self.shape(snap, -6.5, -1.25, 7.75, 2.5, 1.25, "#ffffff")
@@ -364,6 +374,213 @@ def rgba(text: str) -> Gdk.RGBA:
     color = Gdk.RGBA()
     color.parse(text)
     return color
+
+
+# --- Uitleg ------------------------------------------------------------------
+
+class Lesson:
+    """De stand van het oefenrondje; elke stap wacht op één soort actie."""
+
+    STEPS = ["next", "mark", "undo", "done"]
+    PHOTOS = 5
+
+    def __init__(self):
+        self.step = 0
+        self.current = 0
+        self.marked: list[int] = []
+        self.trashed: list[int] = []
+
+    def do(self, action: str) -> bool:
+        if self.step == len(self.STEPS) or action != self.STEPS[self.step]:
+            return False
+        if action == "next":
+            self.current += 1
+        elif action == "mark":
+            self.marked.append(self.current)
+            self.current += 1
+            if len(self.marked) < 2:
+                return True
+        elif action == "undo":
+            self.current = self.marked.pop()
+        else:
+            self.trashed, self.marked = self.marked, []
+        self.step += 1
+        return True
+
+
+class Practice(Drawing):
+    """Een rijtje voorbeeldfoto's dat vloeiend naar de stand van de les beweegt."""
+
+    COLORS = [
+        ("#6cc3f2", "#ffe07a", "#2f8f63"),
+        ("#ffb84d", "#fff1c9", "#e8743b"),
+        ("#c9b6f2", "#fff1c9", "#7a5bb5"),
+        ("#ffd1dc", "#ffffff", "#d9688a"),
+        ("#9fe0c5", "#fff6c9", "#3c8c9e"),
+    ]
+
+    def __init__(self):
+        super().__init__(css_classes=["practice"], overflow=Gtk.Overflow.HIDDEN,
+                         width_request=600, height_request=300)
+        self.last = 0.0
+        self.show_lesson(Lesson())
+        self.add_tick_callback(self.tick)
+
+    def show_lesson(self, lesson):
+        self.lesson = lesson
+        self.values = self.targets()
+
+    def targets(self) -> list[list[float]]:
+        """Per foto x, y, grootte, hoek en hoe duidelijk de tag is; daarna de hoogte en het deksel van de bak."""
+        lesson = self.lesson
+        row = [i for i in range(lesson.PHOTOS) if i not in lesson.trashed]
+        here = row.index(lesson.current) if lesson.current in row else 0
+        binning = lesson.step >= 3  # maak ruimte voor de prullenbak
+        result = []
+        for i in range(lesson.PHOTOS):
+            if i in lesson.trashed:
+                result.append([0, 118, 0.3, 200, 1])
+                continue
+            offset = row.index(i) - here
+            result.append([offset * 74, 36 if binning else 66, 1.0 if offset or binning else 1.6, offset * 4, float(i in lesson.marked)])
+        result.append([0 if binning else 110, float(lesson.step == 4)])
+        return result
+
+    def tick(self, _widget, clock):
+        now = clock.get_frame_time() / 1e6
+        part = 1 - math.exp(-7 * min(now - self.last, 0.1))
+        if not Gtk.Settings.get_default().props.gtk_enable_animations:
+            part = 1
+        self.last = now
+        for values, targets in zip(self.values, self.targets()):
+            for i, target in enumerate(targets):
+                values[i] += (target - values[i]) * part
+        self.queue_draw()
+        return GLib.SOURCE_CONTINUE
+
+    def do_snapshot(self, snap):
+        scale = min(self.get_width() / 290, self.get_height() / 145)
+        snap.translate(Graphene.Point().init(self.get_width() / 2, 0))
+        snap.scale(scale, scale)
+        *photos, (bin_y, closed) = self.values
+        trashed = self.lesson.trashed
+        # Hoe dichter bij het midden, hoe later getekend.
+        for i in sorted(set(range(len(photos))) - set(trashed), key=lambda i: -abs(photos[i][0])):
+            self.draw_card(snap, i, *photos[i])
+        for front in (False, True):
+            snap.save()
+            self.move(snap, 0, bin_y - 48)
+            self.draw_bin(snap, closed, front)
+            snap.restore()
+            if not front:
+                for i in trashed:
+                    self.draw_card(snap, i, *photos[i])
+
+    def draw_card(self, snap, i, x, y, size, angle, tag):
+        snap.save()
+        self.move(snap, x, y, angle)
+        snap.scale(size, size)
+        snap.push_opacity(1 - 0.5 * tag)
+        self.draw_photo(snap, self.COLORS[i])
+        snap.pop()
+        if tag > 0.01:
+            layout = self.create_pango_layout("verwijderd")
+            font = Pango.FontDescription("Sans Bold")
+            font.set_absolute_size(6 * Pango.SCALE)
+            layout.set_font_description(font)
+            width, height = layout.get_pixel_size()
+            snap.push_opacity(min(tag, 1))
+            snap.rotate(-8)
+            self.shape(snap, -width / 2 - 4, -height / 2 - 2, width + 8, height + 4, 3, "#d9434e", shadow=True)
+            snap.translate(Graphene.Point().init(-width / 2, -height / 2))
+            snap.append_layout(layout, rgba("#ffffff"))
+            snap.pop()
+        snap.restore()
+
+
+class Help(Gtk.Window):
+    # titel, uitleg, knop, actie
+    PAGES = [
+        ("Blader door je foto's", "Dit zijn oefenfoto's, dus probeer maar raak.\nDruk op het pijltje naar rechts.",
+         "→", "next"),
+        ("Weg ermee", "Niet mooi? Markeer er twee met Delete.\nEr wordt nog niets weggegooid.", "Delete", "mark"),
+        ("Toch bewaren?", "Geen zorgen, je kunt altijd terug.\nHaal de laatste markering weg.", "Ctrl + Z", "undo"),
+        ("Klaar met kiezen", "Pas nu gaan de gemarkeerde foto's echt weg,\nsamen met hun CR2-bestand.",
+         "Uitgezocht (1)", "done"),
+    ]
+
+    def __init__(self, parent):
+        super().__init__(transient_for=parent, modal=True, resizable=False, title="Zo werkt het",
+                         destroy_with_parent=True)
+        self.set_titlebar(Gtk.HeaderBar())
+        self.practice = Practice()
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=300)
+        for i, (title, text, label, action) in enumerate(self.PAGES):
+            button = self.button(label, lambda action=action: self.do(action))
+            button.add_css_class("suggested-action" if action == "done" else "key")
+            self.add_page(i, title, text, button)
+        start = self.button("Aan de slag", self.close)
+        start.add_css_class("suggested-action")
+        self.add_page(len(self.PAGES), "Je snapt het!",
+                      "Per ongeluk iets weggegooid?\nJe vindt het terug in de prullenbak van je computer.",
+                      self.button("Nog een keer", self.restart), start)
+
+        self.dots = [Gtk.Box(css_classes=["dot"], valign=Gtk.Align.CENTER) for _ in self.PAGES]
+        dots = Gtk.Box(spacing=7, halign=Gtk.Align.CENTER, margin_top=18)
+        for dot in self.dots:
+            dots.append(dot)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for child in (self.practice, dots, self.stack):
+            body.append(child)
+        self.set_child(body)
+
+        keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self.on_key)
+        self.add_controller(keys)
+        self.restart()
+
+    @staticmethod
+    def button(label, action):
+        button = Gtk.Button(label=label)
+        button.connect("clicked", lambda _b: action())
+        return button
+
+    def add_page(self, index, title, text, *buttons):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["lesson"])
+        page.append(Gtk.Label(label=title, css_classes=["title-1"]))
+        page.append(Gtk.Label(label=text, justify=Gtk.Justification.CENTER))
+        row = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER, margin_top=8)
+        for button in buttons:
+            row.append(button)
+        page.append(row)
+        self.stack.add_named(page, str(index))
+
+    def restart(self):
+        self.lesson = Lesson()
+        self.practice.show_lesson(self.lesson)
+        self.update()
+
+    def do(self, action):
+        if self.lesson.do(action):
+            self.update()
+
+    def update(self):
+        self.stack.set_visible_child_name(str(self.lesson.step))
+        for i, dot in enumerate(self.dots):
+            dot.set_css_classes(["dot", "on"] if i <= self.lesson.step else ["dot"])
+
+    def on_key(self, _controller, key, _code, state):
+        if key == Gdk.KEY_Escape:
+            self.close()
+        elif state & Gdk.ModifierType.CONTROL_MASK and key in (Gdk.KEY_z, Gdk.KEY_Z):
+            self.do("undo")
+        elif key == Gdk.KEY_Right:
+            self.do("next")
+        elif key in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete):
+            self.do("mark")
+        else:
+            return False
+        return True
 
 
 # --- Venster -----------------------------------------------------------------
@@ -460,8 +677,9 @@ class Window(Gtk.ApplicationWindow):
         self.done_button.add_css_class("suggested-action")
         header = Gtk.HeaderBar(title_widget=titles)
         header.pack_start(button("Map kiezen", "Een andere fotomap openen", self.choose_folder))
-        header.pack_start(button("←", "Vorige foto (←)", lambda: self.step(-1)))
-        header.pack_start(button("→", "Volgende foto (→)", lambda: self.step(1)))
+        help_button = Gtk.Button(label="?", tooltip_text="Zo werkt het (F1)", css_classes=["circular", "help"])
+        help_button.connect("clicked", lambda _b: self.show_help())
+        header.pack_start(help_button)
         header.pack_end(self.done_button)
         header.pack_end(self.mark_button)
         self.set_titlebar(header)
@@ -527,6 +745,10 @@ class Window(Gtk.ApplicationWindow):
         self.done_button.set_sensitive(marked > 0)
         self.mark_button.set_sensitive(photo is not None)
         self.mark_button.set_label("Ongedaan maken" if photo and photo.marked else "Verwijderen")
+        if photo and not photo.marked:
+            self.mark_button.add_css_class("destructive-action")
+        else:
+            self.mark_button.remove_css_class("destructive-action")
         self.big_tag.set_visible(bool(photo and photo.marked))
         self.picture.set_css_classes(["marked"] if photo and photo.marked else [])
         if photo:
@@ -599,7 +821,9 @@ class Window(Gtk.ApplicationWindow):
                 self.undo()
                 return True
             return False
-        if key in (Gdk.KEY_Left, Gdk.KEY_Up):
+        if key == Gdk.KEY_F1:
+            self.show_help()
+        elif key in (Gdk.KEY_Left, Gdk.KEY_Up):
             self.step(-1)
         elif key in (Gdk.KEY_Right, Gdk.KEY_Down):
             self.step(1)
@@ -678,6 +902,10 @@ class Window(Gtk.ApplicationWindow):
         if errors:
             self.show_error(f"{len(errors)} foto(s) konden niet naar de prullenbak",
                             "Ze staan er nog en blijven gemarkeerd.\n\n" + "\n".join(errors[:8]))
+
+    def show_help(self):
+        if not self.splash:  # anders komt de mapkiezer er straks overheen
+            Help(self).present()
 
     def show_error(self, message, detail):
         Gtk.AlertDialog(message=message, detail=detail).show(self)

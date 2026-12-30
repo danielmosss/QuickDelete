@@ -68,5 +68,15 @@ class FilesTest(unittest.TestCase):
         self.assertEqual((texture.get_width(), texture.get_height()), (120, 160))
 
 
+class LessonTest(unittest.TestCase):
+    def test_only_the_expected_action_moves_on(self):
+        lesson = fs.Lesson()
+        self.assertFalse(lesson.do("mark"))
+        for action in ("next", "mark", "mark", "undo", "done"):
+            self.assertTrue(lesson.do(action))
+        self.assertEqual((lesson.step, lesson.trashed, lesson.marked), (4, [1], []))
+        self.assertFalse(lesson.do("done"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,7 @@ Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
 | ← / → | Vorige / volgende foto |
 | Delete | Markeert als verwijderd en gaat naar de volgende. Op een gemarkeerde foto: markering weg |
 | Ctrl+Z | Haalt de markering van deze foto weg, of anders van de laatst gemarkeerde |
+| F1 | Uitleg met een oefenrondje |
 
 De startanimatie sla je over met een toets of klik. Staan animaties uit in Fedora, dan zie je hem niet.
 
