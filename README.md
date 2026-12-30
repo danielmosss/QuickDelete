@@ -1,4 +1,4 @@
-# fotos_uitzoeken
+# Fotozeef
 
 Kleine Fedora-app om foto's uit te zoeken (JPEG/PNG met bijbehorende Canon CR2).
 
@@ -10,7 +10,9 @@ Download [`fotos-uitzoeken.flatpak`](fotos-uitzoeken.flatpak) en draai één kee
 flatpak install --user ~/Downloads/fotos-uitzoeken.flatpak
 ```
 
-Daarna staat **Foto's uitzoeken** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
+Nieuwe versie over een oude heen zetten: zelfde commando met `--reinstall` erbij.
+
+Daarna staat **Fotozeef** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
 GNOME-runtime op van Flathub. Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
 
 ## Werken
