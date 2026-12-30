@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Fotozeef: markeer JPEG/PNG + Canon CR2 paren en gooi ze pas aan het eind weg."""
+"""QuickDelete: markeer JPEG/PNG + Canon CR2 paren en gooi ze pas aan het eind weg."""
 from __future__ import annotations
 
 import json
@@ -350,7 +350,7 @@ class Splash(Gtk.Widget):
         p = ease_out(progress(t, 2.7, 0.45))
         if p == 0:
             return
-        layout = self.create_pango_layout("Fotozeef")
+        layout = self.create_pango_layout("QuickDelete")
         font = Pango.FontDescription("Sans Bold")
         font.set_absolute_size(22 * Pango.SCALE)
         layout.set_font_description(font)
@@ -409,7 +409,7 @@ class Row(Gtk.Box):
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Fotozeef", default_width=1280, default_height=820)
+        super().__init__(application=app, title="QuickDelete", default_width=1280, default_height=820)
         self.folder: Path | None = None
         self.history: list[Photo] = []
         self.textures: dict[Photo, Gdk.Texture | None] = {}  # None = kon niet laden
@@ -520,7 +520,7 @@ class Window(Gtk.ApplicationWindow):
     def refresh(self):
         photo = self.selection.get_selected_item()
         marked = sum(p.marked for p in self.store)
-        self.title_label.set_text(photo.name if photo else "Fotozeef")
+        self.title_label.set_text(photo.name if photo else "QuickDelete")
         self.count_label.set_text(
             f"{self.selection.get_selected() + 1} van {len(self.store)} · {marked} verwijderd" if photo else "")
         self.done_button.set_label(f"Uitgezocht ({marked})" if marked else "Uitgezocht")

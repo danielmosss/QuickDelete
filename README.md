@@ -1,19 +1,18 @@
-# Fotozeef
+# QuickDelete
 
 Kleine Fedora-app om foto's uit te zoeken (JPEG/PNG met bijbehorende Canon CR2).
 
 ## Installeren
 
-Download [`fotos-uitzoeken.flatpak`](fotos-uitzoeken.flatpak) en draai één keer:
+Download [`QuickDelete.flatpak`](https://github.com/danielmosss/QuickDelete/releases/latest/download/QuickDelete.flatpak) en installeer hem:
 
 ```bash
-flatpak install --user ~/Downloads/fotos-uitzoeken.flatpak
+flatpak install --user --reinstall ~/Downloads/QuickDelete.flatpak
 ```
 
-Nieuwe versie over een oude heen zetten: zelfde commando met `--reinstall` erbij.
-
-Daarna staat **Fotozeef** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
-GNOME-runtime op van Flathub. Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
+Daarna staat **QuickDelete** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
+GNOME-runtime op van Flathub. Bijwerken gaat met hetzelfde commando en het nieuwe bestand.
+Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
 
 ## Werken
 
@@ -32,15 +31,14 @@ foto's met hun CR2 naar de prullenbak. Tot die tijd staan je markeringen in
 ## Ontwikkelen
 
 ```bash
-sudo dnf install python3-gobject gtk4 flatpak-builder
+sudo dnf install python3-gobject gtk4
 ./start.sh                      # draaien zonder te installeren
 /usr/bin/python3 -m unittest    # testen
 ```
 
-Na een wijziging een nieuwe `fotos-uitzoeken.flatpak` maken:
+GitHub Actions test elke wijziging en bouwt de Flatpak. Een nieuwe release uitbrengen: zet in
+`flatpak/nl.danielmosss.FotosUitzoeken.metainfo.xml` een hoger `<release>` bovenaan en push naar `main`.
 
-```bash
-flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build flatpak/nl.danielmosss.FotosUitzoeken.yml
-flatpak build-bundle repo fotos-uitzoeken.flatpak nl.danielmosss.FotosUitzoeken --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
-```
+## Licentie
+
+[MIT](LICENSE)

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Fotozeef
+Name=QuickDelete
 Comment=Foto's met hun CR2 bekijken, markeren en weggooien
-Exec=fotos-uitzoeken
+Exec=quickdelete
 Icon=nl.danielmosss.FotosUitzoeken
 Categories=Graphics;Photography;
 Keywords=foto;fotos;uitzoeken;selecteren;CR2;

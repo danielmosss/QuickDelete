@@ -2,7 +2,7 @@ id: nl.danielmosss.FotosUitzoeken
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
-command: fotos-uitzoeken
+command: quickdelete
 finish-args:
   - --share=ipc
   - --socket=wayland
@@ -14,10 +14,10 @@ finish-args:
   - --filesystem=/media
   - --filesystem=/mnt
 modules:
-  - name: fotos-uitzoeken
+  - name: quickdelete
     buildsystem: simple
     build-commands:
-      - install -Dm755 footselect.py /app/bin/fotos-uitzoeken
+      - install -Dm755 footselect.py /app/bin/quickdelete
       - install -Dm644 nl.danielmosss.FotosUitzoeken.desktop -t /app/share/applications
       - install -Dm644 nl.danielmosss.FotosUitzoeken.metainfo.xml -t /app/share/metainfo
       - install -Dm644 nl.danielmosss.FotosUitzoeken.svg -t /app/share/icons/hicolor/scalable/apps
