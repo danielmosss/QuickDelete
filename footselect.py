@@ -161,19 +161,22 @@ def settle(p: float) -> float:
 
 
 class Splash(Gtk.Widget):
-    """Foto's vallen in de zeef, de zeef schudt en de afgekeurde foto valt eruit.
+    """Foto's vallen in de zeef en worden al schuddend gesorteerd: prullenbak of mapje.
 
     Getekend in de maten van het app-icoon (128 x 128).
     """
 
-    DURATION = 2.9
-    # start, x, y, eindhoek, draaiing tijdens de val, lucht, zon, heuvel
+    DURATION = 3.9
+    # start, x, y, eindhoek, draaiing tijdens de val, (lucht, zon, heuvel), blijft
     PHOTOS = [
-        (0.50, 33, 40, -24, -120, "#c9b6f2", "#fff1c9", "#7a5bb5"),
-        (0.62, 83, 40, 24, 150, "#ffd1dc", "#ffffff", "#d9688a"),
-        (0.78, 40, 36, -13, 140, "#ffb84d", "#fff1c9", "#e8743b"),
-        (0.96, 76, 33, 10, -160, "#6cc3f2", "#ffe07a", "#2f8f63"),
+        (0.50, 33, 40, -24, -120, ("#c9b6f2", "#fff1c9", "#7a5bb5"), False),
+        (0.62, 83, 40, 24, 150, ("#ffd1dc", "#ffffff", "#d9688a"), True),
+        (0.78, 40, 36, -13, 140, ("#ffb84d", "#fff1c9", "#e8743b"), True),
+        (0.96, 76, 33, 10, -160, ("#6cc3f2", "#ffe07a", "#2f8f63"), False),
     ]
+    SORT_ORDER = [3, 2, 0, 1]  # voorste foto's eerst, om en om weg en blijven
+    SORT_START, SORT_STEP, FLIGHT = 1.6, 0.3, 0.6
+    BIN_X, FOLDER_X, TARGET_Y = -8, 124, 166
 
     def __init__(self, done):
         super().__init__(css_classes=["splash"], overflow=Gtk.Overflow.HIDDEN)
@@ -213,28 +216,33 @@ class Splash(Gtk.Widget):
 
     def do_snapshot(self, snap):
         t, width, height = self.time, self.get_width(), self.get_height()
-        scale = min(width, height) / 270
+        scale = min(width, height) / 250
         snap.translate(Graphene.Point().init(width / 2, height / 2))
         snap.scale(scale, scale)
-        snap.translate(Graphene.Point().init(-61, -76))
+        snap.translate(Graphene.Point().init(-58, -108))
 
-        shake = progress(t, 1.35, 0.6)
+        self.draw_targets(snap, t, front=False)
+        leaving = [self.SORT_START + i * self.SORT_STEP for i in range(len(self.PHOTOS))]
+        for index, start in zip(self.SORT_ORDER, leaving):
+            self.draw_sorted(snap, t, start, *self.PHOTOS[index][-2:])
+        self.draw_targets(snap, t, front=True)
+
+        shake = progress(t, 1.35, 1.5)
         snap.save()
-        self.move(snap, math.sin(shake * math.pi * 6) * 7 * (1 - shake), 0)
-        for photo in self.PHOTOS:
-            self.draw_photo(snap, t, *photo)
-        self.draw_reject(snap, t)
+        self.move(snap, math.sin(shake * math.pi * 14) * 5 * (1 - shake), 0)
+        # Alleen boven de rand zichtbaar: daaronder zit de foto in de zeef.
+        snap.push_clip(Graphene.Rect().init(-300, -500, 700, 556))
+        for index, photo in enumerate(self.PHOTOS):
+            sink = progress(t, leaving[self.SORT_ORDER.index(index)] - 0.25, 0.3)
+            self.draw_falling(snap, t, sink, *photo[:-1])
+        snap.pop()
         self.draw_sieve(snap, t)
         snap.restore()
 
         self.draw_name(snap, t)
 
-    def draw_photo(self, snap, t, start, x, y, angle, spin, sky, sun, hill):
-        p = progress(t, start, 0.55)
-        if p == 0:
-            return
-        snap.save()
-        self.move(snap, x, y - 190 * (1 - settle(p)), angle + spin * (1 - ease_out(p)))
+    def draw_photo(self, snap, colors):
+        sky, sun, hill = colors
         self.shape(snap, -24, -28, 48, 56, 5, "#f7f9fb", shadow=True)
         inside = Gsk.RoundedRect()
         inside.init_from_rect(Graphene.Rect().init(-19, -23, 38, 37), 2)
@@ -244,19 +252,79 @@ class Splash(Gtk.Widget):
         self.shape(snap, -30, -2, 40, 40, 20, hill)
         self.shape(snap, -4, 4, 40, 40, 20, hill)
         snap.pop()
-        snap.restore()
 
-    def draw_reject(self, snap, t):
-        p = progress(t, 1.6, 0.6)
-        if p == 0:
+    def draw_falling(self, snap, t, sink, start, x, y, angle, spin, colors):
+        p = progress(t, start, 0.55)
+        if p == 0 or sink == 1:
             return
         snap.save()
-        self.move(snap, 58, 78 + 36 * settle(p), 16 + 100 * (1 - ease_out(p)))
-        self.shape(snap, -12, -11, 24, 22, 4, "#d9434e", shadow=True)
-        for angle in (45, -90):
-            snap.rotate(angle)
-            self.shape(snap, -7.5, -1.75, 15, 3.5, 1.75, "#ffffff")
+        self.move(snap, x, y - 190 * (1 - settle(p)) + 60 * sink ** 2, angle + spin * (1 - ease_out(p)))
+        self.draw_photo(snap, colors)
         snap.restore()
+
+    def draw_sorted(self, snap, t, start, colors, keep):
+        """Een foto die onder uit de zeef komt en in het mapje of de prullenbak valt."""
+        p = progress(t, start, self.FLIGHT)
+        if p in (0, 1):
+            return
+        target = self.FOLDER_X if keep else self.BIN_X
+        snap.save()
+        self.move(snap, 58 + (target - 58) * (1 - (1 - p) ** 2), 82 + (self.TARGET_Y - 82) * p * p,
+                  (200 if keep else -200) * (1 - p))
+        snap.scale(0.42, 0.42)
+        self.draw_photo(snap, colors)
+        if not keep:
+            for angle in (45, -90):
+                snap.rotate(angle)
+                self.shape(snap, -24, -4, 48, 8, 4, "#d9434e")
+        snap.restore()
+
+    def draw_targets(self, snap, t, front):
+        p = progress(t, 0.3, 0.5)
+        if p == 0:
+            return
+        landings = {False: 0.0, True: 0.0}
+        for i, index in enumerate(self.SORT_ORDER):
+            hit = progress(t, self.SORT_START + i * self.SORT_STEP + self.FLIGHT - 0.08, 0.3)
+            landings[self.PHOTOS[index][-1]] += math.sin(hit * math.pi) * 3
+        for keep, draw, x in ((False, self.draw_bin, self.BIN_X), (True, self.draw_folder, self.FOLDER_X)):
+            snap.save()
+            self.move(snap, x, 90 * (1 - settle(p)) + landings[keep])
+            snap.push_opacity(ease_out(p))
+            draw(snap, t, front)
+            snap.pop()
+            snap.restore()
+
+    def draw_bin(self, snap, t, front):
+        if not front:
+            self.shape(snap, -17, 146, 34, 12, 3, "#7d1f28")
+            return
+        self.shape(snap, -17, 150, 34, 38, 6, "#d9434e")
+        for x in (-9, 0, 9):
+            self.shape(snap, x - 1.25, 158, 2.5, 22, 1.25, "#a82d35")
+        # Het deksel klapt dicht zodra alles gesorteerd is.
+        snap.save()
+        self.move(snap, -19, 149, -112 * (1 - settle(progress(t, 3.0, 0.3))))
+        self.shape(snap, 13, -9, 12, 7, 3, "#b8343e")
+        self.shape(snap, -2, -5, 42, 6, 3, "#ef5f69")
+        snap.restore()
+
+    def draw_folder(self, snap, t, front):
+        if not front:
+            self.shape(snap, -26, 142, 24, 16, 4, "#d8922a")
+            self.shape(snap, -26, 147, 52, 40, 5, "#d8922a")
+            return
+        self.shape(snap, -26, 155, 52, 33, 5, "#ffc04d")
+        p = progress(t, 3.0, 0.35)
+        if p:
+            snap.save()
+            self.move(snap, 17, 183)
+            snap.scale(settle(p), settle(p))
+            self.shape(snap, -9, -9, 18, 18, 9, "#2f9e63")
+            self.move(snap, -1.5, 4.5, 45)  # vinkje: kort en lang streepje vanuit de punt
+            self.shape(snap, -6.5, -1.25, 7.75, 2.5, 1.25, "#ffffff")
+            self.shape(snap, -1.25, -11, 2.5, 12.25, 1.25, "#ffffff")
+            snap.restore()
 
     def draw_sieve(self, snap, t):
         p = progress(t, 0.1, 0.5)
@@ -279,7 +347,7 @@ class Splash(Gtk.Widget):
         snap.restore()
 
     def draw_name(self, snap, t):
-        p = ease_out(progress(t, 1.75, 0.45))
+        p = ease_out(progress(t, 2.7, 0.45))
         if p == 0:
             return
         layout = self.create_pango_layout("Fotozeef")
@@ -287,7 +355,7 @@ class Splash(Gtk.Widget):
         font.set_absolute_size(22 * Pango.SCALE)
         layout.set_font_description(font)
         snap.push_opacity(p)
-        self.move(snap, 58 - layout.get_pixel_size()[0] / 2, 136 + 10 * (1 - p))
+        self.move(snap, 58 - layout.get_pixel_size()[0] / 2, 196 + 10 * (1 - p))
         snap.append_layout(layout, rgba("#ffffff"))
         snap.pop()
 
