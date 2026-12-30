@@ -1,4 +1,5 @@
 """Draai met: /usr/bin/python3 -m unittest"""
+import struct
 import tempfile
 import unittest
 from pathlib import Path
@@ -49,6 +50,22 @@ class FilesTest(unittest.TestCase):
     def test_broken_marks_file_is_ignored(self):
         (self.folder / fs.MARKS_FILE).write_text("{kapot")
         self.assertEqual(fs.load_marks(self.folder), set())
+
+    def test_portrait_thumbnail_is_rotated(self):
+        pixbuf = fs.GdkPixbuf.Pixbuf.new(fs.GdkPixbuf.Colorspace.RGB, False, 8, 160, 120)
+        _ok, thumb = pixbuf.save_to_bufferv("jpeg", [], [])
+        # EXIF: hoofd-IFD met Orientation=6, tweede IFD met plek en grootte van de thumbnail.
+        def entry(tag, kind, value):
+            return struct.pack("<HHII", tag, kind, 1, value)
+        tiff = (b"II*\0" + struct.pack("<I", 8)
+                + struct.pack("<H", 1) + entry(0x0112, 3, 6) + struct.pack("<I", 26)
+                + struct.pack("<H", 2) + entry(0x0201, 4, 56) + entry(0x0202, 4, len(thumb)) + struct.pack("<I", 0)
+                + thumb)
+        app1 = b"Exif\0\0" + tiff
+        path = self.folder / "staand.jpg"
+        path.write_bytes(b"\xff\xd8\xff\xe1" + struct.pack(">H", len(app1) + 2) + app1 + b"\xff\xd9")
+        texture = fs.load_thumbnail(path)
+        self.assertEqual((texture.get_width(), texture.get_height()), (120, 160))
 
 
 if __name__ == "__main__":

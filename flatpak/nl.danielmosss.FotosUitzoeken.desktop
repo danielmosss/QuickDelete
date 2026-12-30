@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Foto's uitzoeken
+Comment=Foto's met hun CR2 bekijken, markeren en weggooien
+Exec=fotos-uitzoeken
+Icon=nl.danielmosss.FotosUitzoeken
+Categories=Graphics;Photography;
+Keywords=foto;fotos;selecteren;CR2;

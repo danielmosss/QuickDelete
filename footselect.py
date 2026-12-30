@@ -135,6 +135,7 @@ def load_thumbnail(path: Path) -> Gdk.Texture:
             loader.write(found[0])
             loader.close()
             pixbuf = loader.get_pixbuf()
+            pixbuf.remove_option("orientation")  # nieuwe GdkPixbuf zet hier zelf al "1", set_option weigert dan
             pixbuf.set_option("orientation", str(found[1]))
             return to_texture(pixbuf.apply_embedded_orientation() or pixbuf)
         except GLib.Error:

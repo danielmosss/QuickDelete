@@ -2,14 +2,16 @@
 
 Kleine Fedora-app om foto's uit te zoeken (JPEG/PNG met bijbehorende Canon CR2).
 
-## Starten
+## Installeren
+
+Download [`fotos-uitzoeken.flatpak`](fotos-uitzoeken.flatpak) en draai één keer:
 
 ```bash
-sudo dnf install python3-gobject gtk4   # staat op Fedora Workstation meestal al klaar
-./start.sh
+flatpak install --user ~/Downloads/fotos-uitzoeken.flatpak
 ```
 
-Liever starten vanuit je apps-overzicht? Draai één keer `./installeer.sh`.
+Daarna staat **Foto's uitzoeken** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
+GNOME-runtime op van Flathub. Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
 
 ## Werken
 
@@ -23,8 +25,18 @@ Er verdwijnt niets tot je op **Uitgezocht** drukt en bevestigt. Dan gaan de gema
 foto's met hun CR2 naar de prullenbak. Tot die tijd staan je markeringen in
 `.foto-uitzoeken.json` in de fotomap, zodat je later verder kunt.
 
-## Testen
+## Ontwikkelen
 
 ```bash
-/usr/bin/python3 -m unittest
+sudo dnf install python3-gobject gtk4 flatpak-builder
+./start.sh                      # draaien zonder te installeren
+/usr/bin/python3 -m unittest    # testen
+```
+
+Na een wijziging een nieuwe `fotos-uitzoeken.flatpak` maken:
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak-builder --user --install-deps-from=flathub --force-clean --repo=repo build flatpak/nl.danielmosss.FotosUitzoeken.yml
+flatpak build-bundle repo fotos-uitzoeken.flatpak nl.danielmosss.FotosUitzoeken --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
