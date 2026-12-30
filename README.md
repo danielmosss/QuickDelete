@@ -4,15 +4,16 @@ Kleine Fedora-app om foto's uit te zoeken (JPEG/PNG met bijbehorende Canon CR2).
 
 ## Installeren
 
-Download [`QuickDelete.flatpak`](https://github.com/danielmosss/QuickDelete/releases/latest/download/QuickDelete.flatpak) en installeer hem:
-
 ```bash
-flatpak install --user --reinstall ~/Downloads/QuickDelete.flatpak
+flatpak install --user https://danielmosss.github.io/QuickDelete/QuickDelete.flatpakref
 ```
 
 Daarna staat **QuickDelete** gewoon tussen je apps. De eerste keer haalt Flatpak ook de
-GNOME-runtime op van Flathub. Updates komen daarna vanzelf binnen via `flatpak update` of Software.
-Weer verwijderen: `flatpak uninstall --user nl.danielmosss.FotosUitzoeken`.
+GNOME-runtime op van Flathub. Updates komen daarna binnen via `flatpak update` of je softwarewinkel.
+Laat `--user` staan: het updatekanaal is niet ondertekend en werkt daarom niet voor het hele systeem.
+
+Bij de [releases](https://github.com/danielmosss/QuickDelete/releases) staat ook een los bestand, zonder updates.
+Weer verwijderen: `flatpak uninstall nl.danielmosss.FotosUitzoeken`.
 
 ## Werken
 

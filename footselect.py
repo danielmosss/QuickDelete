@@ -28,6 +28,7 @@ CSS = """
 .marked { opacity: 0.4; }
 .stage { background: #111418; }
 .help { font-weight: bold; font-size: 1.1em; }
+.toast { background: #2f9e63; color: white; border-radius: 99px; padding: 10px 22px; margin: 28px; font-weight: bold; }
 .practice { background: radial-gradient(circle at center, #21424b, #111418 90%); }
 .lesson { padding: 22px 32px 26px; }
 .key { font-size: 1.15em; font-weight: bold; padding: 10px 22px; border-bottom: 4px solid alpha(black, 0.45);
@@ -698,6 +699,12 @@ class Window(Gtk.ApplicationWindow):
         stage.add_overlay(self.message)
         stage.add_overlay(self.big_tag)
 
+        self.toast_label = Gtk.Label(css_classes=["toast"])
+        self.toast = Gtk.Revealer(child=self.toast_label, halign=Gtk.Align.CENTER, valign=Gtk.Align.END,
+                                  can_target=False, transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
+        self.toast_timer = 0
+        stage.add_overlay(self.toast)
+
         body = Gtk.Box()
         body.append(side)
         body.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
@@ -943,6 +950,9 @@ class Window(Gtk.ApplicationWindow):
         self.refresh()
         if left:
             self.go_to(min(before, len(left) - 1))
+        if done:
+            amount = "1 foto staat" if len(done) == 1 else f"{len(done)} foto's staan"
+            self.show_toast(f"{amount} nu in de prullenbak")
         if errors:
             self.show_error(f"{len(errors)} foto(s) konden niet naar de prullenbak",
                             "Ze staan er nog en blijven gemarkeerd.\n\n" + "\n".join(errors[:8]))
@@ -950,6 +960,18 @@ class Window(Gtk.ApplicationWindow):
     def show_help(self):
         if not self.splash:  # anders komt de mapkiezer er straks overheen
             Help(self).present()
+
+    def show_toast(self, text):
+        if self.toast_timer:
+            GLib.source_remove(self.toast_timer)
+        self.toast_label.set_text(text)
+        self.toast.set_reveal_child(True)
+        self.toast_timer = GLib.timeout_add_seconds(6, self.hide_toast)
+
+    def hide_toast(self):
+        self.toast_timer = 0
+        self.toast.set_reveal_child(False)
+        return GLib.SOURCE_REMOVE
 
     def show_error(self, message, detail):
         Gtk.AlertDialog(message=message, detail=detail).show(self)

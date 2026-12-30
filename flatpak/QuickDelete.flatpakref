@@ -1,0 +1,9 @@
+[Flatpak Ref]
+Title=QuickDelete
+Name=nl.danielmosss.FotosUitzoeken
+Branch=master
+Url=https://danielmosss.github.io/QuickDelete/repo/
+SuggestRemoteName=quickdelete
+Homepage=https://github.com/danielmosss/QuickDelete
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+IsRuntime=false

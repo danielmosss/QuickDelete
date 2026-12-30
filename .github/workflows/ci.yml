@@ -34,7 +34,6 @@ jobs:
       - run: >
           flatpak build-bundle repo QuickDelete.flatpak nl.danielmosss.FotosUitzoeken
           --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
-          --repo-url=https://danielmosss.github.io/QuickDelete/repo/
       - uses: actions/upload-artifact@v7
         with:
           name: flatpak
@@ -45,7 +44,7 @@ jobs:
       - run: |
           flatpak build-update-repo --title=QuickDelete --generate-static-deltas repo
           mkdir site
-          mv repo site/
+          mv repo flatpak/QuickDelete.flatpakref site/
           echo '<meta http-equiv="refresh" content="0; url=https://github.com/danielmosss/QuickDelete">' > site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
