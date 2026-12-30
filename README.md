@@ -23,6 +23,8 @@ GNOME-runtime op van Flathub. Weer verwijderen: `flatpak uninstall --user nl.dan
 | Delete | Markeert als verwijderd en gaat naar de volgende. Op een gemarkeerde foto: markering weg |
 | Ctrl+Z | Haalt de markering van deze foto weg, of anders van de laatst gemarkeerde |
 
+De startanimatie sla je over met een toets of klik. Staan animaties uit in Fedora, dan zie je hem niet.
+
 Er verdwijnt niets tot je op **Uitgezocht** drukt en bevestigt. Dan gaan de gemarkeerde
 foto's met hun CR2 naar de prullenbak. Tot die tijd staan je markeringen in
 `.foto-uitzoeken.json` in de fotomap, zodat je later verder kunt.

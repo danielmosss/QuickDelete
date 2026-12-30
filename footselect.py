@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -12,7 +13,7 @@ import gi
 
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango  # noqa: E402
 
 EXTENSIONS = {".jpg", ".jpeg", ".png"}
 MARKS_FILE = ".foto-uitzoeken.json"
@@ -22,6 +23,7 @@ CSS = """
 .big-tag { font-size: 1.2em; font-weight: bold; padding: 6px 14px; margin: 16px; }
 .marked { opacity: 0.4; }
 .stage { background: #111418; }
+.splash { background: radial-gradient(circle at center, #21424b, #111418 65%); }
 """
 
 
@@ -143,6 +145,159 @@ def load_thumbnail(path: Path) -> Gdk.Texture:
     return load_scaled(path, 160)
 
 
+# --- Startanimatie -----------------------------------------------------------
+
+def progress(t: float, start: float, duration: float) -> float:
+    return min(max((t - start) / duration, 0), 1)
+
+
+def ease_out(p: float) -> float:
+    return 1 - (1 - p) ** 3
+
+
+def settle(p: float) -> float:
+    """Schiet iets door en veert terug."""
+    return 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2
+
+
+class Splash(Gtk.Widget):
+    """Foto's vallen in de zeef, de zeef schudt en de afgekeurde foto valt eruit.
+
+    Getekend in de maten van het app-icoon (128 x 128).
+    """
+
+    DURATION = 2.9
+    # start, x, y, eindhoek, draaiing tijdens de val, lucht, zon, heuvel
+    PHOTOS = [
+        (0.50, 33, 40, -24, -120, "#c9b6f2", "#fff1c9", "#7a5bb5"),
+        (0.62, 83, 40, 24, 150, "#ffd1dc", "#ffffff", "#d9688a"),
+        (0.78, 40, 36, -13, 140, "#ffb84d", "#fff1c9", "#e8743b"),
+        (0.96, 76, 33, 10, -160, "#6cc3f2", "#ffe07a", "#2f8f63"),
+    ]
+
+    def __init__(self, done):
+        super().__init__(css_classes=["splash"], overflow=Gtk.Overflow.HIDDEN)
+        self.done = done
+        self.start = None
+        self.time = 0.0
+        click = Gtk.GestureClick()
+        click.connect("pressed", lambda *_: done())
+        self.add_controller(click)
+        self.add_tick_callback(self.tick)
+
+    def tick(self, _widget, clock):
+        now = clock.get_frame_time() / 1e6
+        self.start = self.start or now
+        self.time = now - self.start
+        if self.time >= self.DURATION:
+            self.done()
+            return GLib.SOURCE_REMOVE
+        self.set_opacity(1 - progress(self.time, self.DURATION - 0.3, 0.3))
+        self.queue_draw()
+        return GLib.SOURCE_CONTINUE
+
+    @staticmethod
+    def shape(snap, x, y, w, h, radius, color, shadow=False):
+        outline = Gsk.RoundedRect()
+        outline.init_from_rect(Graphene.Rect().init(x, y, w, h), radius)
+        if shadow:
+            snap.append_outset_shadow(outline, rgba("rgba(0,0,0,0.35)"), 0, 1.5, 0, 5)
+        snap.push_rounded_clip(outline)
+        snap.append_color(rgba(color), Graphene.Rect().init(x, y, w, h))
+        snap.pop()
+
+    @staticmethod
+    def move(snap, x, y, angle=0.0):
+        snap.translate(Graphene.Point().init(x, y))
+        snap.rotate(angle)
+
+    def do_snapshot(self, snap):
+        t, width, height = self.time, self.get_width(), self.get_height()
+        scale = min(width, height) / 270
+        snap.translate(Graphene.Point().init(width / 2, height / 2))
+        snap.scale(scale, scale)
+        snap.translate(Graphene.Point().init(-61, -76))
+
+        shake = progress(t, 1.35, 0.6)
+        snap.save()
+        self.move(snap, math.sin(shake * math.pi * 6) * 7 * (1 - shake), 0)
+        for photo in self.PHOTOS:
+            self.draw_photo(snap, t, *photo)
+        self.draw_reject(snap, t)
+        self.draw_sieve(snap, t)
+        snap.restore()
+
+        self.draw_name(snap, t)
+
+    def draw_photo(self, snap, t, start, x, y, angle, spin, sky, sun, hill):
+        p = progress(t, start, 0.55)
+        if p == 0:
+            return
+        snap.save()
+        self.move(snap, x, y - 190 * (1 - settle(p)), angle + spin * (1 - ease_out(p)))
+        self.shape(snap, -24, -28, 48, 56, 5, "#f7f9fb", shadow=True)
+        inside = Gsk.RoundedRect()
+        inside.init_from_rect(Graphene.Rect().init(-19, -23, 38, 37), 2)
+        snap.push_rounded_clip(inside)
+        self.shape(snap, -19, -23, 38, 37, 0, sky)
+        self.shape(snap, 3, -18, 11, 11, 5.5, sun)
+        self.shape(snap, -30, -2, 40, 40, 20, hill)
+        self.shape(snap, -4, 4, 40, 40, 20, hill)
+        snap.pop()
+        snap.restore()
+
+    def draw_reject(self, snap, t):
+        p = progress(t, 1.6, 0.6)
+        if p == 0:
+            return
+        snap.save()
+        self.move(snap, 58, 78 + 36 * settle(p), 16 + 100 * (1 - ease_out(p)))
+        self.shape(snap, -12, -11, 24, 22, 4, "#d9434e", shadow=True)
+        for angle in (45, -90):
+            snap.rotate(angle)
+            self.shape(snap, -7.5, -1.75, 15, 3.5, 1.75, "#ffffff")
+        snap.restore()
+
+    def draw_sieve(self, snap, t):
+        p = progress(t, 0.1, 0.5)
+        snap.save()
+        self.move(snap, 0, 70 * (1 - settle(p)))
+        snap.push_opacity(ease_out(p))
+        self.shape(snap, 90, 50, 36, 12, 6, "#8a4b2a")
+        bounds = Graphene.Rect().init(12, 56, 92, 42)
+        flat, curve = Graphene.Size().init(0, 0), Graphene.Size().init(46, 42)
+        bowl = Gsk.RoundedRect()
+        bowl.init(bounds, flat, flat, curve, curve)
+        snap.push_rounded_clip(bowl)
+        snap.append_color(rgba("#2c7a86"), bounds)
+        snap.append_color(rgba("#38929f"), Graphene.Rect().init(12, 56, 92, 15))
+        for x, y in [(x, 70) for x in range(30, 87, 14)] + [(x, 81) for x in range(37, 80, 14)]:
+            self.shape(snap, x - 3.4, y - 3.4, 6.8, 6.8, 3.4, "#17454d")
+        snap.pop()
+        self.shape(snap, 6, 49, 104, 13, 6.5, "#56b9c6")
+        snap.pop()
+        snap.restore()
+
+    def draw_name(self, snap, t):
+        p = ease_out(progress(t, 1.75, 0.45))
+        if p == 0:
+            return
+        layout = self.create_pango_layout("Fotozeef")
+        font = Pango.FontDescription("Sans Bold")
+        font.set_absolute_size(22 * Pango.SCALE)
+        layout.set_font_description(font)
+        snap.push_opacity(p)
+        self.move(snap, 58 - layout.get_pixel_size()[0] / 2, 136 + 10 * (1 - p))
+        snap.append_layout(layout, rgba("#ffffff"))
+        snap.pop()
+
+
+def rgba(text: str) -> Gdk.RGBA:
+    color = Gdk.RGBA()
+    color.parse(text)
+    return color
+
+
 # --- Venster -----------------------------------------------------------------
 
 class Photo(GObject.Object):
@@ -218,7 +373,9 @@ class Window(Gtk.ApplicationWindow):
         body.append(side)
         body.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
         body.append(stage)
-        self.set_child(body)
+        self.root = Gtk.Overlay(child=body)
+        self.set_child(self.root)
+        self.splash = None
 
         def button(label, tooltip, action):
             widget = Gtk.Button(label=label, tooltip_text=tooltip)
@@ -248,7 +405,18 @@ class Window(Gtk.ApplicationWindow):
 
     # Map openen
 
+    def start(self):
+        """Eerst het grote venster en de animatie, daarna de mapkiezer. Een toets of klik slaat hem over."""
+        if Gtk.Settings.get_default().props.gtk_enable_animations:
+            self.splash = Splash(self.choose_folder)
+            self.root.add_overlay(self.splash)
+        else:
+            GLib.timeout_add(400, self.choose_folder)  # geef het venster tijd om in beeld te komen
+
     def choose_folder(self):
+        if self.splash:
+            self.root.remove_overlay(self.splash)
+            self.splash = None
         start = self.folder or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES) or Path.home()
         dialog = Gtk.FileDialog(title="Kies de map met foto's", initial_folder=Gio.File.new_for_path(str(start)))
         dialog.select_folder(self, None, self.on_folder_chosen)
@@ -355,6 +523,9 @@ class Window(Gtk.ApplicationWindow):
             self.go_to((self.selection.get_selected() + delta) % len(self.store))
 
     def on_key(self, _controller, key, _code, state):
+        if self.splash:
+            self.choose_folder()
+            return True
         if state & Gdk.ModifierType.CONTROL_MASK:
             if key in (Gdk.KEY_z, Gdk.KEY_Z):
                 self.undo()
@@ -459,7 +630,7 @@ class App(Gtk.Application):
         window = Window(self)
         window.maximize()
         window.present()
-        window.choose_folder()
+        window.start()
 
 
 if __name__ == "__main__":
