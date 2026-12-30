@@ -49,6 +49,11 @@ class FilesTest(unittest.TestCase):
         fs.save_marks(self.folder, set())
         self.assertEqual(self.left(), set())
 
+    def test_marks_of_older_versions_are_taken_over(self):
+        (self.folder / fs.OLD_MARKS_FILE).write_text('["a.jpg"]')
+        self.assertEqual(fs.load_marks(self.folder), {"a.jpg"})
+        self.assertEqual(self.left(), {fs.MARKS_FILE})
+
     def test_broken_marks_file_is_ignored(self):
         (self.folder / fs.MARKS_FILE).write_text("{kapot")
         self.assertEqual(fs.load_marks(self.folder), set())

@@ -27,7 +27,7 @@ De startanimatie sla je over met een toets of klik. Staan animaties uit in Fedor
 
 Er verdwijnt niets tot je op **Uitgezocht** drukt en bevestigt. Dan gaan de gemarkeerde
 foto's met hun CR2 naar de prullenbak. Tot die tijd staan je markeringen in
-`.foto-uitzoeken.json` in de fotomap, zodat je later verder kunt.
+`.QuickDelete_Cache.json` in de fotomap, zodat je later verder kunt.
 
 ## Ontwikkelen
 

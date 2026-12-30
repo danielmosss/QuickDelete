@@ -19,7 +19,8 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, GObject, Graphene, Gsk, Gtk, Pango  # noqa: E402
 
 EXTENSIONS = {".jpg", ".jpeg", ".png"}
-MARKS_FILE = ".foto-uitzoeken.json"
+MARKS_FILE = ".QuickDelete_Cache.json"
+OLD_MARKS_FILE = ".foto-uitzoeken.json"  # tot en met versie 1.8
 MAX_SIZE = 2560  # grootste zijde waarop een foto wordt getoond
 CSS = """
 .tag { background: #c43a43; color: white; border-radius: 5px; padding: 1px 7px; font-size: 0.85em; }
@@ -47,6 +48,8 @@ def list_images(folder: Path) -> list[str]:
 
 def load_marks(folder: Path) -> set[str]:
     try:
+        if (folder / OLD_MARKS_FILE).exists() and not (folder / MARKS_FILE).exists():
+            os.rename(folder / OLD_MARKS_FILE, folder / MARKS_FILE)
         return set(json.loads((folder / MARKS_FILE).read_text()))
     except (OSError, ValueError, TypeError):
         return set()
